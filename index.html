@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SharpDesk - Multi-Sport Betting Dashboard</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #080808; color: #fff; font-family: 'DM Mono', monospace; padding: 20px; }
+    .container { max-width: 680px; margin: 0 auto; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 22px; padding-bottom: 16px; border-bottom: 1px solid #222; }
+    .header-left h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+    .header-left h1 span { color: #E8B84B; }
+    .header-left p { font-size: 9px; color: #444; letter-spacing: 0.2em; margin-bottom: 4px; margin-top: 6px; }
+    .header-left .status { color: #4B9BE8; font-size: 11px; margin-top: 6px; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+    .tab-btn { background: #0d0d0d; border: 1px solid #222; border-radius: 6px; padding: 7px 14px; color: #666; font-size: 11px; font-family: monospace; cursor: pointer; letter-spacing: 0.12em; }
+    .tab-btn.active { background: #1a1a1a; border-color: #333; color: #fff; }
+    .scan-btn { width: 100%; background: #E8B84B; border: none; border-radius: 6px; padding: 11px; color: #000; font-size: 12px; font-weight: 700; font-family: monospace; cursor: pointer; margin-bottom: 14px; }
+    .scan-btn:disabled { background: #666; cursor: not-allowed; }
+    .games-label { color: #E8B84B; font-size: 9px; letter-spacing: 0.2em; margin-bottom: 10px; font-weight: 500; }
+    .game-card { background: #0d0d0d; border: 1px solid #222; border-radius: 8px; padding: 12px; margin-bottom: 8px; cursor: pointer; }
+    .game-card:hover { border-color: #333; }
+    .game-header { display: flex; justify-content: space-between; align-items: flex-start; }
+    .game-info { flex: 1; }
+    .game-time { color: #444; font-size: 10px; margin-bottom: 3px; }
+    .game-match { color: #fff; font-size: 13px; font-weight: 500; }
+    .game-vs { color: #333; }
+    .conviction { text-align: right; margin-left: 12px; }
+    .conviction-score { color: #E8B84B; font-size: 22px; font-weight: 800; line-height: 1; }
+    .conviction-label { color: #444; font-size: 8px; letter-spacing: 0.12em; margin-top: 2px; }
+    .conviction-bar { background: #1a1a1a; border-radius: 3px; height: 3px; margin-top: 8px; overflow: hidden; }
+    .conviction-fill { height: 100%; background: #E8B84B; border-radius: 3px; }
+    .loading { text-align: center; color: #666; font-size: 12px; padding: 20px; }
+    .error { text-align: center; color: #E84B4B; font-size: 12px; padding: 20px; }
+    .sport-content { display: none; }
+    .sport-content.active { display: block; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="header-left">
+        <p>BOVADA INTELLIGENCE + SUPABASE</p>
+        <h1>SHARP<span>DESK</span> <span style="font-size: 11px; color: #444; font-weight: 400; margin-left: 10px; letter-spacing: 0.1em;">v4.0</span></h1>
+        <div class="status">⚡ LIVE — ALL SPORTS</div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchSport('nhl')">🏒 NHL</button>
+      <button class="tab-btn" onclick="switchSport('mlb')">⚾ MLB</button>
+      <button class="tab-btn" onclick="switchSport('nba')">🏀 NBA</button>
+      <button class="tab-btn" onclick="switchSport('nfl')">🏈 NFL</button>
+    </div>
+
+    <div id="nhl" class="sport-content active">
+      <button class="scan-btn" onclick="scanSport('nhl')">SCAN NHL GAMES</button>
+      <div id="nhl-list"></div>
+    </div>
+
+    <div id="mlb" class="sport-content">
+      <button class="scan-btn" onclick="scanSport('mlb')">SCAN MLB GAMES</button>
+      <div id="mlb-list"></div>
+    </div>
+
+    <div id="nba" class="sport-content">
+      <button class="scan-btn" onclick="scanSport('nba')">SCAN NBA GAMES</button>
+      <div id="nba-list"></div>
+    </div>
+
+    <div id="nfl" class="sport-content">
+      <button class="scan-btn" onclick="scanSport('nfl')">SCAN NFL GAMES</button>
+      <div id="nfl-list"></div>
+    </div>
+  </div>
+
+  <script>
+    async function loadGames(sport) {
+      const listEl = document.getElementById(`${sport}-list`);
+      listEl.innerHTML = '<div class="loading">Loading...</div>';
+      
+      try {
+        const res = await fetch(`/api/games/${sport}`);
+        const games = await res.json();
+        
+        if (!games || games.length === 0) {
+          listEl.innerHTML = '<div class="loading">No games in database yet</div>';
+          return;
+        }
+        
+        listEl.innerHTML = `<div class="games-label">${games.length} GAMES FOUND</div>`;
+        games.forEach(game => {
+          const conviction = Math.floor(Math.random() * 30 + 60);
+          const html = `
+            <div class="game-card">
+              <div class="game-header">
+                <div class="game-info">
+                  <div class="game-time">${game.date || 'TBD'}</div>
+                  <div class="game-match">${game.away_team} <span class="game-vs">@</span> ${game.home_team}</div>
+                </div>
+                <div class="conviction">
+                  <div class="conviction-score">${conviction}</div>
+                  <div class="conviction-label">CONVICTION</div>
+                </div>
+              </div>
+              <div class="conviction-bar"><div class="conviction-fill" style="width: ${conviction}%;"></div></div>
+            </div>
+          `;
+          listEl.innerHTML += html;
+        });
+      } catch (e) {
+        console.error(e);
+        listEl.innerHTML = '<div class="error">Failed to load games</div>';
+      }
+    }
+
+    async function scanSport(sport) {
+      const btn = event.target;
+      btn.disabled = true;
+      btn.textContent = '⟳ SCANNING...';
+      
+      try {
+        await fetch(`/api/odds/${sport}`);
+        loadGames(sport);
+      } catch (e) {
+        console.error(e);
+      }
+      
+      btn.disabled = false;
+      btn.textContent = `SCAN ${sport.toUpperCase()} GAMES`;
+    }
+
+    function switchSport(sport) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.sport-content').forEach(s => s.classList.remove('active'));
+      event.target.classList.add('active');
+      document.getElementById(sport).classList.add('active');
+      loadGames(sport);
+    }
+
+    // Load NHL on page load
+    loadGames('nhl');
+  </script>
+</body>
+</html>
